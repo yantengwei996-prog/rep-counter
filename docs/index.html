@@ -228,18 +228,31 @@ body{background:#282623}
   function dirtyAll(){ ORDER.forEach(k => RC[k].dirty = true); wake(); }
 
   /* ---------- sound + haptics ---------- */
-  let actx = null, lastClick = 0;
+  let actx = null, lastClick = 0, primed = false, needFresh = false;
   function ensureCtx(){
-    try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ actx = null; }
+    if (!actx){
+      try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ actx = null; }
+      if (actx) actx.onstatechange = () => { if (actx && actx.state === 'interrupted') needFresh = true; };
+    }
     return actx;
   }
-  let primed = false;
+  // After the phone switches to another app, iPhone interrupts the page's audio. Coming back, the old audio
+  // channel can stay "interrupted", or even report "running" while staying silent. So after any trip to the
+  // background, the next tap replaces it with a brand-new one. Decoded voice clips are kept: they do not
+  // belong to a particular channel.
+  function freshCtx(){
+    const old = actx; actx = null; primed = false;
+    curSrc = null; curGain = null; curEnd = 0;
+    try{ if (old && old.close) old.close(); }catch(e){}
+    ensureCtx();
+  }
   function unlockAudio(){
     try{ if (navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}   // iPhone: play even with the silent switch on
     try{
-      ensureCtx();
-      if (actx && actx.state === 'suspended') actx.resume();
-      if (actx && !primed){                       // iPhone only opens audio after something actually plays inside a tap
+      if (needFresh){ needFresh = false; freshCtx(); } else ensureCtx();
+      if (!actx) return;
+      if (actx.state !== 'running') actx.resume().then(() => { primed = true; }, () => {});   // suspended or interrupted
+      if (!primed){                                // iPhone only opens audio after something actually plays inside a tap
         const b = actx.createBuffer(1, 1, actx.sampleRate), s = actx.createBufferSource();
         s.buffer = b; s.connect(actx.destination); s.start(0);
         primed = actx.state === 'running';
@@ -247,9 +260,12 @@ body{background:#282623}
     }catch(e){}
   }
   // iPhone counts a finger lift or a click as permission for sound, not the moment the finger goes down,
-  // so the ring clicks are unlocked on the first lift anywhere on the page
+  // so sound is (re)opened on the first lift anywhere on the page
   ['touchend', 'pointerup', 'click', 'keydown'].forEach(ev =>
-    document.addEventListener(ev, () => { if (!actx || actx.state !== 'running' || !primed) unlockAudio(); }, {capture: true, passive: true}));
+    document.addEventListener(ev, () => { if (needFresh || !actx || actx.state !== 'running' || !primed) unlockAudio(); }, {capture: true, passive: true}));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) needFresh = true; });
+  addEventListener('pagehide', () => { needFresh = true; });
+  addEventListener('pageshow', e => { if (e.persisted) needFresh = true; });
   function tone(freq, dur, vol, type){
     if (!actx) return;
     try{
@@ -285,7 +301,17 @@ body{background:#282623}
   cfg.voice = 'anna';
   const packs = {};
   let curSrc = null, curGain = null, curEnd = 0;
-  function decode(ab){ return new Promise((ok, no) => { try{ const p = actx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }catch(e){ no(e); } }); }
+  // clips are decoded by a separate offline decoder, so they survive the audio channel being replaced
+  let decoder = null;
+  function decode(ab){
+    return new Promise((ok, no) => {
+      try{
+        const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        decoder = decoder || (Off ? new Off(1, 1, 44100) : ensureCtx());
+        const p = decoder.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no);
+      }catch(e){ no(e); }
+    });
+  }
   // Seconds from where a clip starts playing to where its first vowel arrives. That is where a listener hears the beat:
   // 五/八 start on the vowel (~50 ms), while 三/四/七/十 open with a hiss first (~160–300 ms).
   function vowelAt(d, sr, from){
