@@ -71,8 +71,10 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webk
 .title{position:absolute;top:18px;left:max(20px,env(safe-area-inset-left,0px));font-size:13px;font-weight:600;letter-spacing:.24em;color:var(--muted)}
 
 .dial{position:relative;width:min(92vw,62vh,520px);aspect-ratio:1;max-width:100%;touch-action:none;flex-shrink:0}
-.ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);
+.ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);cursor:grab;
   background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 55%,rgba(255,255,255,.07));outline:none}
+.dial.dragging,.dial.dragging .ring{cursor:grabbing}
+.dial.locked .ring{cursor:default}
 .ring:focus-visible{box-shadow:0 0 0 2px var(--ember-2)}
 .lens{position:absolute;left:50%;top:.6%;width:13%;height:31%;transform:translateX(-50%);border-radius:999px;
   background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 40%,rgba(255,255,255,.09));
@@ -99,8 +101,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 .readout{display:flex;gap:22px;justify-content:center;align-items:baseline;min-height:44px}
 .readout div{display:flex;flex-direction:column;align-items:center;gap:1px}
-.readout b{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-.readout span{font-size:11px;color:var(--faint);letter-spacing:.2em}
+.readout b{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.01em;transition:color .25s}
+.readout span{font-size:11px;color:var(--faint);letter-spacing:.2em;transition:color .25s}
+.readout .ed b{color:var(--ember-2)}
+.readout .ed span{color:var(--muted)}
 .hint{font-size:12px;color:var(--faint);letter-spacing:.14em;margin:0;text-align:center;transition:opacity .5s}
 
 .pills{display:flex;gap:12px;min-height:52px}
@@ -157,9 +161,9 @@ body{background:#282623}
   </div>
 
   <div class="readout fade" id="readout">
-    <div><b id="rSets">4</b><span>组</span></div>
-    <div><b id="rReps">15</b><span>个</span></div>
-    <div><b id="rSpeed">1.5</b><span>秒/个</span></div>
+    <div data-ro="sets"><b id="rSets">4</b><span>组</span></div>
+    <div data-ro="reps"><b id="rReps">15</b><span>个</span></div>
+    <div data-ro="speed"><b id="rSpeed">1.5</b><span>秒/个</span></div>
   </div>
 
   <div class="pills fade" id="pills" data-off="true">
@@ -193,7 +197,11 @@ body{background:#282623}
   };
   const ORDER = ['sets','reps','speed'];
   const P = {};   // physics per ring
-  ORDER.forEach(k => { P[k] = {pos:cfg[k], vel:0, target:cfg[k], drag:false, active:0, lastAng:0, lastT:0}; });
+  const RO = {};  // readout columns per ring
+  ORDER.forEach(k => {
+    P[k] = {pos:cfg[k], vel:0, target:cfg[k], drag:false, active:0, edit:0, holdUntil:0, holdTimer:null, roEd:false, lastAng:0, lastT:0};
+    RO[k] = document.querySelector('.readout [data-ro="' + k + '"]');
+  });
 
   /* ---------- DOM rings ---------- */
   const dial = $('dial');
@@ -215,7 +223,7 @@ body{background:#282623}
     const el = $('cv-' + k), e = Math.min(1, RINGS[k].r1 + .03);   // extent, as a fraction of the dial radius
     el.style.left = el.style.top = ((1 - e)*50) + '%';
     el.style.width = el.style.height = (e*100) + '%';
-    RC[k] = {el, ctx: el.getContext('2d'), e, dirty: true, grad: null, lastPos: NaN, lastActive: NaN};
+    RC[k] = {el, ctx: el.getContext('2d'), e, dirty: true, grad: null, lastPos: NaN, lastActive: NaN, lastEdit: NaN};
   });
   let R = 200, dpr = 1, dirty = true;
   function resize(){
@@ -242,7 +250,7 @@ body{background:#282623}
   // belong to a particular channel.
   function freshCtx(){
     const old = actx; actx = null; primed = false;
-    curSrc = null; curGain = null; curEnd = 0;
+    curSrc = null; curGain = null; curStart = 0; curEnd = 0;
     try{ if (old && old.close) old.close(); }catch(e){}
     ensureCtx();
   }
@@ -300,7 +308,7 @@ body{background:#282623}
   // one voice: Anna Su (ElevenLabs eleven_v4). If the pack cannot load, the browser's own speech is used instead.
   cfg.voice = 'anna';
   const packs = {};
-  let curSrc = null, curGain = null, curEnd = 0;
+  let curSrc = null, curGain = null, curStart = 0, curEnd = 0;
   // clips are decoded by a separate offline decoder, so they survive the audio channel being replaced
   let decoder = null;
   function decode(ab){
@@ -355,7 +363,15 @@ body{background:#282623}
     if (!curSrc || !actx) return;
     const t = Math.max(actx.currentTime, at || 0);
     try{ curGain.gain.setTargetAtTime(0, t, 0.012); curSrc.stop(t + 0.06); }catch(e){}
-    curSrc = null;
+    curSrc = null; curGain = null; curStart = 0;
+  }
+  // Cancel an upcoming pre-scheduled clip only if it has not started speaking yet.
+  function cancelPendingClip(){
+    if (!curSrc || !actx) return true;
+    if (actx.currentTime >= curStart - 0.02) return false;
+    try{ curGain.gain.setValueAtTime(0, actx.currentTime); curSrc.stop(); }catch(e){}
+    curSrc = null; curGain = null; curStart = 0; curEnd = 0;
+    return true;
   }
   const packReady = () => { const p = packs[cfg.voice]; return !!(actx && p && p.status === 'ready'); };
   // beatAt: audio-clock time the beat falls on. The clip then starts early by its own lead-in so its vowel lands on the beat.
@@ -372,7 +388,7 @@ body{background:#282623}
     const s = actx.createBufferSource(), g = actx.createGain();
     s.buffer = c.audio; s.connect(g); g.connect(actx.destination);
     s.start(at, c.off);
-    curSrc = s; curGain = g; curEnd = at + c.len;
+    curSrc = s; curGain = g; curStart = at; curEnd = at + c.len;
     return true;
   }
   function cue(key, text, queue, freq, beatAt){
@@ -393,66 +409,103 @@ body{background:#282623}
     ORDER.forEach(k => { const g = RINGS[k]; const dd = d < g.r0 ? g.r0 - d : d > g.r1 ? d - g.r1 : 0; if (dd < bd){ bd = dd; best = k; } });
     return bd < .06 && d > .345 ? best : null;
   }
+  function ringMin(k){
+    const g = RINGS[k];
+    if (k === 'sets'){
+      if (S.phase === 'prep' || S.phase === 'work') return Math.min(g.max, S.set);
+      if (S.phase === 'between') return Math.min(g.max, S.set + 1);
+    } else if (k === 'reps'){
+      if (S.phase === 'work') return Math.min(g.max, S.rep + 1);
+    }
+    return g.min;
+  }
+  function cancelEdits(snap){
+    if (dragKey){ P[dragKey].drag = false; dragKey = null; pid = null; dial.classList.remove('dragging'); }
+    ORDER.forEach(k => {
+      const p = P[k];
+      clearTimeout(p.holdTimer); p.holdTimer = null; p.holdUntil = 0;
+      if (snap){ p.pos = p.target = cfg[k]; p.vel = 0; p.edit = 0; }
+      else p.target = clamp(Math.round(p.pos), ringMin(k), RINGS[k].max);
+      if (p.roEd){ p.roEd = false; RO[k].classList.remove('ed'); }
+    });
+  }
   dial.addEventListener('pointerdown', e => {
-    if (running() || e.target.closest('.core')) return;
+    if (!adjustable() || e.button !== 0 || e.target.closest('.core')) return;
     const k = ringAt(e); if (!k) return;
     e.preventDefault(); unlockAudio();
     dragKey = k; pid = e.pointerId;
     try{ dial.setPointerCapture(pid); }catch(err){}
+    dial.classList.add('dragging');
     const p = P[k]; p.drag = true; p.vel = 0; p.lastAng = angleAt(e); p.lastT = performance.now();
+    if (running()) p.holdUntil = p.lastT + 850;
     wake();
   });
   dial.addEventListener('pointermove', e => {
     if (!dragKey || e.pointerId !== pid) return;
-    const p = P[dragKey], g = RINGS[dragKey];
+    const p = P[dragKey], g = RINGS[dragKey], minV = ringMin(dragKey);
     const a = angleAt(e), t = performance.now();
     let d = a - p.lastAng; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU;
     let dPos = (d / D2R) / g.ang;                       // clockwise = larger value
-    const over = p.pos < g.min ? g.min - p.pos : p.pos > g.max ? p.pos - g.max : 0;
-    if ((p.pos < g.min && dPos < 0) || (p.pos > g.max && dPos > 0)) dPos *= .32 / (1 + over*1.4);   // rubber band
+    const over = p.pos < minV ? minV - p.pos : p.pos > g.max ? p.pos - g.max : 0;
+    if ((p.pos < minV && dPos < 0) || (p.pos > g.max && dPos > 0)) dPos *= .32 / (1 + over*1.4);   // rubber band
     p.pos += dPos;
     const dt = Math.max(t - p.lastT, 1) / 1000;
     p.vel = p.vel*0.6 + (dPos/dt)*0.4;
     p.lastAng = a; p.lastT = t; wake();
   });
   function endDrag(e){
-    if (!dragKey || (e && e.pointerId !== pid)) return;
-    const p = P[dragKey], g = RINGS[dragKey];
-    if (performance.now() - p.lastT > 90) p.vel = 0;   // finger rested before lifting
+    if (!dragKey || (e && e.pointerId != null && e.pointerId !== pid)) return;
+    const k = dragKey, p = P[k], g = RINGS[k];
+    const t = performance.now();
+    if (t - p.lastT > 90) p.vel = 0;   // finger rested before lifting
     const throwTo = p.pos + clamp(p.vel*0.26, -40, 40);
-    p.target = clamp(Math.round(throwTo), g.min, g.max);
-    p.drag = false; dragKey = null; pid = null; wake();
+    p.target = clamp(Math.round(throwTo), ringMin(k), g.max);
+    p.drag = false; dragKey = null; pid = null;
+    dial.classList.remove('dragging');
+    if (running()) p.holdUntil = t + 850;
+    wake();
   }
   dial.addEventListener('pointerup', endDrag);
   dial.addEventListener('pointercancel', endDrag);
+  dial.addEventListener('lostpointercapture', endDrag);
   dial.addEventListener('wheel', e => {
-    if (running()) return;
+    if (!adjustable()) return;
     const k = ringAt(e); if (!k) return;
     e.preventDefault(); unlockAudio();
     const p = P[k], g = RINGS[k];
-    p.target = clamp(p.target + (e.deltaY > 0 ? 1 : -1), g.min, g.max); wake();
+    p.target = clamp(p.target + (e.deltaY > 0 ? 1 : -1), ringMin(k), g.max);
+    if (running()) p.holdUntil = performance.now() + 1050;
+    wake();
   }, {passive:false});
   document.querySelectorAll('.ring').forEach(el => el.addEventListener('keydown', e => {
-    if (running()) return;
-    const k = el.dataset.ring, p = P[k], g = RINGS[k];
-    const step = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:5, PageDown:-5}[e.key];
-    if (!step) return;
-    e.preventDefault(); unlockAudio();
-    p.target = clamp(p.target + step, g.min, g.max); wake();
+    if (!adjustable()) return;
+    const k = el.dataset.ring, p = P[k], g = RINGS[k], minV = ringMin(k);
+    if (e.key === 'Home'){ e.preventDefault(); unlockAudio(); p.target = minV; }
+    else if (e.key === 'End'){ e.preventDefault(); unlockAudio(); p.target = g.max; }
+    else {
+      const step = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:5, PageDown:-5}[e.key];
+      if (!step) return;
+      e.preventDefault(); unlockAudio();
+      p.target = clamp(p.target + step, minV, g.max);
+    }
+    if (running()) p.holdUntil = performance.now() + 1050;
+    wake();
   }));
 
   /* ---------- counting engine: prep → work → between → … → done ---------- */
   const PREP = 3;
-  const S = {phase:'idle', set:1, rep:0, paused:false, nextAt:0, prepLeft:0, pausedAt:0, total:0, cuedFor:null};
+  const S = {phase:'idle', set:1, rep:0, paused:false, beatAt:0, beatDur:1000, nextAt:0, prepLeft:0, pausedAt:0, total:0, cuedFor:null};
   const LEAD = 400;   // ms before a beat at which its voice clip is scheduled on the audio clock
   let engine = null;
   const now = () => performance.now();
   const running = () => S.phase !== 'idle';
   const timed = () => S.phase === 'prep' || S.phase === 'work';
+  let waitingForVoice = false;
+  const adjustable = () => S.phase !== 'done' && !waitingForVoice;
 
   function start(){
     unlockAudio();
-    ORDER.forEach(k => { P[k].pos = P[k].target = cfg[k]; P[k].vel = 0; });
+    cancelEdits(true);
     Object.assign(S, {set:1, total:0, paused:false});
     document.body.classList.add('running'); dial.classList.add('running');
     disarmStop();
@@ -462,7 +515,6 @@ body{background:#282623}
   }
   // On a first visit the voice pack may still be downloading. Wait for it (up to 8 s) so the whole countdown is Anna,
   // instead of starting in the browser's own voice and switching midway.
-  let waitingForVoice = false;
   async function startWhenReady(){
     unlockAudio();                                   // inside the tap, so iPhone allows sound later
     if (waitingForVoice) return;
@@ -478,17 +530,46 @@ body{background:#282623}
     S.phase = 'prep'; S.rep = 0; S.prepLeft = PREP; S.cuedFor = null;
     // the first "3" plays right away; its vowel arrives a little later, so the next beats are counted from that vowel
     const c = packReady() && cfg.voice !== 'system' ? packs[cfg.voice].buf['n' + PREP] : null;
-    S.nextAt = now() + 1000 + (c ? c.pc*1000 : 0);
+    S.beatAt = now();
+    S.beatDur = 1000 + (c ? c.pc*1000 : 0);
+    S.nextAt = S.beatAt + S.beatDur;
     cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); ui();
   }
-  function beginWork(precued){ S.phase = 'work'; if (!precued) cue('go', '开始', false, 1320); S.nextAt = now() + Math.max(secs()*1000, 900); ui(); }
+  function beginWork(precued){
+    S.phase = 'work';
+    if (!precued) cue('go', '开始', false, 1320);
+    S.beatAt = now();
+    S.beatDur = Math.max(secs()*1000, 900);
+    S.nextAt = S.beatAt + S.beatDur;
+    ui();
+  }
   function setDone(){
     if (S.set >= cfg.sets){ finish(); return; }
     S.phase = 'between'; cue('s' + S.set, '第' + S.set + '组完成', true, 1046); ui();
   }
   function finish(){
     S.phase = 'done'; clearInterval(engine); engine = null; releaseWake();
+    cancelEdits(false);
     cue('done', '完成，一共' + S.total + '个', true, 1318); ui();
+  }
+  function onSpeedChange(){
+    if (S.phase !== 'work') return;
+    const newDur = S.rep === 0 ? Math.max(secs()*1000, 900) : secs()*1000;
+    if (S.paused){
+      S.nextAt = Math.max(S.beatAt + newDur, S.pausedAt);
+      S.beatDur = Math.max(1, S.nextAt - S.beatAt);
+      return;
+    }
+    const t = now();
+    if (S.cuedFor === S.nextAt){
+      // Already started speaking this number: finish it cleanly; the next beat will use the new speed.
+      if (!cancelPendingClip()) return;
+      S.cuedFor = null;
+    }
+    const want = S.beatAt + newDur;
+    const soonest = Math.min(S.nextAt, t + 220);
+    S.nextAt = Math.max(want, soonest);
+    S.beatDur = Math.max(1, S.nextAt - S.beatAt);
   }
   function upcoming(){   // the clip that belongs to the next beat
     if (S.phase === 'prep') return S.prepLeft - 1 > 0 ? ['n' + (S.prepLeft - 1), S.prepLeft - 1, 620] : ['go', '开始', 1320];
@@ -506,23 +587,35 @@ body{background:#282623}
     const pre = S.cuedFor === S.nextAt;
     if (S.phase === 'prep'){
       S.prepLeft--;
-      if (S.prepLeft > 0){ if (!pre) cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); S.nextAt += 1000; ui(); }
+      if (S.prepLeft > 0){ if (!pre) cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); S.beatAt = S.nextAt; S.beatDur = 1000; S.nextAt += 1000; ui(); }
       else beginWork(pre);
     } else {
       S.rep++; S.total++; if (!pre) cue('n' + S.rep, S.rep); beat();
       if (S.rep >= cfg.reps) setDone();
-      else { S.nextAt += secs()*1000; if (t - S.nextAt > 1000) S.nextAt = t + secs()*1000; ui(); }
+      else {
+        const dur = secs()*1000;
+        S.beatAt = S.nextAt; S.nextAt += dur;
+        if (t - S.nextAt > 1000){ S.beatAt = t; S.nextAt = t + dur; }
+        S.beatDur = S.nextAt - S.beatAt;
+        if (!P.reps.drag && P.reps.target < ringMin('reps')) P.reps.target = ringMin('reps');
+        ui();
+      }
     }
   }
   function pause(){ if (!timed() || S.paused) return; S.paused = true; S.pausedAt = now(); S.cuedFor = null; hush(); ui(); }
   function resume(){
     if (!S.paused) return; unlockAudio();
-    const t = now(); S.nextAt = t + Math.max(S.nextAt - S.pausedAt, S.phase === 'work' ? 800 : 0);
+    const t = now();
+    const rem = Math.max(S.nextAt - S.pausedAt, S.phase === 'work' ? 800 : 0);
+    const full = S.phase === 'work' ? (S.rep === 0 ? Math.max(secs()*1000, 900) : secs()*1000) : 1000;
+    S.nextAt = t + rem;
+    S.beatDur = Math.max(rem, full);
+    S.beatAt = S.nextAt - S.beatDur;
     S.paused = false; requestWake(); ui();
   }
   function quit(){
     clearInterval(engine); engine = null; S.phase = 'idle'; S.paused = false;
-    hush(); releaseWake();
+    hush(); releaseWake(); cancelEdits(false);
     document.body.classList.remove('running'); dial.classList.remove('running');
     ui();
   }
@@ -532,15 +625,25 @@ body{background:#282623}
   async function requestWake(){
     if ('wakeLock' in navigator && !document.hidden){ try{ wl = await navigator.wakeLock.request('screen'); }catch(e){ wl = null; } }
     $('wakeNote').hidden = !!wl || !running();
+    syncHint();
   }
-  function releaseWake(){ try{ wl && wl.release(); }catch(e){} wl = null; $('wakeNote').hidden = true; }
+  function releaseWake(){ try{ wl && wl.release(); }catch(e){} wl = null; $('wakeNote').hidden = true; syncHint(); }
+  function syncHint(){
+    const h = $('hint');
+    h.textContent = running() ? '计数中也可转动圆环调整组数 · 个数 · 速度' : '转动圆环调整 · 由内到外：组数 · 个数 · 速度';
+    h.dataset.off = S.phase === 'done' || !$('wakeNote').hidden;
+  }
 
   /* ---------- text UI ---------- */
   function readout(k){                       // light update while a ring turns: only the numbers that changed
     if (k === 'speed') $('rSpeed').textContent = secs().toFixed(1);
-    else {
-      $(k === 'sets' ? 'rSets' : 'rReps').textContent = cfg[k];
-      if (S.phase === 'idle') $('coreSub').textContent = cfg.sets + ' × ' + cfg.reps;
+    else if (k === 'sets') $('rSets').textContent = running() ? S.set + '/' + cfg.sets : cfg.sets;
+    else $('rReps').textContent = cfg.reps;
+    if (S.phase === 'idle') $('coreSub').textContent = cfg.sets + ' × ' + cfg.reps;
+    else if (S.phase === 'work' && !S.paused && k === 'reps') $('coreSub').textContent = '/ ' + cfg.reps;
+    if (running()){
+      RC[k].dirty = true;
+      if (k === 'reps') RC.sets.dirty = true;
     }
   }
   function beat(){ const el = $('coreMain'); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
@@ -563,15 +666,18 @@ body{background:#282623}
     $('rSets').textContent = running() ? S.set + '/' + cfg.sets : cfg.sets;
     $('rReps').textContent = cfg.reps;
     $('rSpeed').textContent = secs().toFixed(1);
-    $('hint').dataset.off = running();
+    syncHint();
     $('pills').dataset.off = !running() || S.phase === 'done';
     $('pauseBtn').textContent = S.paused ? '继续' : '暂停';
     $('pauseBtn').hidden = S.phase === 'between';
+    dial.classList.toggle('locked', !adjustable());
     document.querySelectorAll('.ring').forEach(el => {
       const k = el.dataset.ring;
+      el.setAttribute('aria-valuemin', ringMin(k));
+      el.setAttribute('aria-valuemax', RINGS[k].max);
       el.setAttribute('aria-valuenow', cfg[k]);
       el.setAttribute('aria-valuetext', k === 'speed' ? secs().toFixed(1) + ' 秒每个' : cfg[k] + (k === 'sets' ? ' 组' : ' 个'));
-      el.tabIndex = running() ? -1 : 0;
+      el.tabIndex = adjustable() ? 0 : -1;
     });
     ORDER.forEach(k => { RC[k].dirty = true; });                // state changed: redraw each ring once
     wake();
@@ -606,22 +712,41 @@ body{background:#282623}
   function frame(t){
     raf = 0;
     const dt = Math.min((t - last)/1000, 1/30); last = t;
+    const realT = now();
     let moving = false;
 
     ORDER.forEach(k => {
-      const p = P[k], g = RINGS[k];
+      const p = P[k], g = RINGS[k], minV = ringMin(k);
+      let settling = false;
       if (!p.drag){
+        if (p.target < minV) p.target = minV;
         const K = 150, C = 19;                                   // spring: slightly under-damped
         const acc = K*(p.target - p.pos) - C*p.vel;
         p.vel += acc*dt; p.pos += p.vel*dt;
         if (Math.abs(p.target - p.pos) < .0008 && Math.abs(p.vel) < .01){ p.pos = p.target; p.vel = 0; }
-        else moving = true;
+        else { moving = true; settling = true; }
       } else moving = true;
       const want = p.drag ? 1 : 0;
       p.active += (want - p.active) * Math.min(1, dt*10);
       if (Math.abs(want - p.active) > .002) moving = true;
-      const v = clamp(Math.round(p.pos), g.min, g.max);
-      if (v !== cfg[k] && !running()){ cfg[k] = v; save(); detent(); readout(k); p.uiPending = true; }
+
+      if (running() && adjustable() && (p.drag || settling)) p.holdUntil = Math.max(p.holdUntil, realT + 850);
+      const wantEdit = (running() && adjustable() && (p.drag || settling || realT < p.holdUntil)) ? 1 : 0;
+      p.edit += (wantEdit - p.edit) * Math.min(1, dt*(wantEdit ? 15 : 7));
+      if (Math.abs(wantEdit - p.edit) < .002) p.edit = wantEdit;
+      else moving = true;
+      if (wantEdit && !p.drag && !settling && !(timed() && !S.paused)){
+        if (!p.holdTimer) p.holdTimer = setTimeout(() => { p.holdTimer = null; wake(); }, Math.max(20, p.holdUntil - realT + 16));
+      } else if (p.holdTimer){ clearTimeout(p.holdTimer); p.holdTimer = null; }
+      const isEd = wantEdit === 1;
+      if (p.roEd !== isEd){ p.roEd = isEd; RO[k].classList.toggle('ed', isEd); }
+
+      const v = clamp(Math.round(p.pos), minV, g.max);
+      if (v !== cfg[k] && adjustable()){
+        cfg[k] = v; save(); detent(); readout(k);
+        if (k === 'speed' && S.phase === 'work') onSpeedChange();
+        p.uiPending = true;
+      }
       // the rest of the page text is refreshed once the ring has settled, not on every number it passes
       if (p.uiPending && !p.drag && p.pos === p.target){ p.uiPending = false; ui(); }
     });
@@ -631,11 +756,11 @@ body{background:#282623}
     const morphing = Math.abs(mt - mode) > .001 || Math.abs(modeV) > .001;
     if (morphing) moving = true; else { mode = mt; modeV = 0; }
 
-    const tt = S.paused ? S.pausedAt : now();
+    const tt = S.paused ? S.pausedAt : realT;
     ORDER.forEach(k => {
       const c = RC[k], p = P[k];
-      if (c.dirty || (timed() && !S.paused) || morphing || c.lastPos !== p.pos || Math.abs(c.lastActive - p.active) > .002){
-        drawRing(k, tt); c.dirty = false; c.lastPos = p.pos; c.lastActive = p.active;
+      if (c.dirty || (timed() && !S.paused) || morphing || c.lastPos !== p.pos || Math.abs(c.lastActive - p.active) > .002 || Math.abs(c.lastEdit - p.edit) > .002){
+        drawRing(k, tt); c.dirty = false; c.lastPos = p.pos; c.lastActive = p.active; c.lastEdit = p.edit;
       }
     });
     calm(moving || running());
@@ -651,6 +776,13 @@ body{background:#282623}
   }
 
   function annulus(c, r0, r1){ c.beginPath(); c.arc(R,R,r1,0,TAU); c.arc(R,R,r0,0,TAU,true); }
+  function pillPath(c, x, y, w, h, r){
+    r = Math.min(r, w/2, h/2);
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
 
   // glass rims and the specular sheen never move, so they are drawn once per dial size
   function drawRim(){
@@ -677,7 +809,8 @@ body{background:#282623}
     ctx.clearRect(off, off, size, size);
     if (!C.grad){ C.grad = ctx.createLinearGradient(0, 0, R*2, R*2); C.grad.addColorStop(0, '#FFC78A'); C.grad.addColorStop(1, '#FF6A3D'); }
     const r0 = g.r0*R, r1 = g.r1*R, rm = (r0 + r1)/2, th = r1 - r0;
-    const show = 1 - mode, prog = mode;
+    const effMode = mode * (1 - p.edit);
+    const show = 1 - effMode, prog = effMode;
 
     if (p.active > .01){                                       // the ring under the finger brightens
       ctx.save(); annulus(ctx, r0, r1); ctx.clip();
@@ -685,10 +818,24 @@ body{background:#282623}
       ctx.restore();
     }
 
-    // ---- setup: numbers rotate past the lens
+    // localized glass lens at 12 o'clock when adjusting a single ring during a workout
+    const lensA = mode * p.edit;
+    if (lensA > .01){
+      const lw = R * .27, y0 = Math.max(off + 1, R - r1 - 1.5), y1 = R - r0 + 1.5, lh = y1 - y0;
+      const lg = ctx.createLinearGradient(R, y0, R, y1);
+      lg.addColorStop(0, 'rgba(255,255,255,.20)'); lg.addColorStop(.42, 'rgba(255,255,255,.06)'); lg.addColorStop(1, 'rgba(255,255,255,.10)');
+      ctx.save(); ctx.globalAlpha = lensA;
+      pillPath(ctx, R - lw/2, y0, lw, lh, Math.min(lw, lh)*.48);
+      ctx.fillStyle = lg; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---- setup (or live ring adjustment): numbers rotate past the lens
     if (show > .01){
+      const minV = ringMin(k);
       const span = Math.ceil(170 / g.ang);
-      const lo = Math.max(g.min, Math.floor(p.pos) - span), hi = Math.min(g.max, Math.ceil(p.pos) + span);
+      const lo = Math.max(minV, Math.floor(p.pos) - span), hi = Math.min(g.max, Math.ceil(p.pos) + span);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       // one font per ring; labels passing the lens are enlarged with a scale instead of a new font size
       const fontBase = '500 ' + (R*g.font).toFixed(1) + 'px Manrope, system-ui, sans-serif';
@@ -722,7 +869,7 @@ body{background:#282623}
     if (prog > .01){
       ctx.save(); ctx.globalAlpha = prog; ctx.lineCap = 'round';
       const lw = th*.30;
-      const frac = S.phase === 'work' ? clamp(1 - (S.nextAt - tt)/(secs()*1000), 0, 1) : 0;
+      const frac = S.phase === 'work' ? clamp(1 - (S.nextAt - tt)/S.beatDur, 0, 1) : 0;
       if (k === 'sets'){
         const n = cfg.sets, gap = Math.min(6, 120/n), seg = (360 - gap*n)/n;
         const doneSets = S.set - 1 + ((S.phase === 'between' || S.phase === 'done') ? 1 : 0);
