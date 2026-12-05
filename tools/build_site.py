@@ -35,8 +35,9 @@ FULLBLEED = """
 <style>
 html,body{height:100%;min-height:100dvh}
 body{background:#282623}
-.app{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}
+.app{padding-top:calc(env(safe-area-inset-top,0px) + 86px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
 .title{top:calc(env(safe-area-inset-top,0px) + 14px)}
+.modebar{top:calc(env(safe-area-inset-top,0px) + 8px)}
 /* The very top and bottom of the light field always end in these two colours, whatever the glows are doing.
    Safari tints the area behind its status bar and toolbar from the page edge, so the two now meet without a dark band. */
 .field::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;

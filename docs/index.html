@@ -66,11 +66,31 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webk
 .field::after{content:"";position:absolute;inset:0;background:radial-gradient(150% 120% at 50% 45%,rgba(8,9,13,0) 60%,rgba(8,9,13,.22) 100%)}
 
 /* ---------- page ---------- */
-.app{position:relative;z-index:1;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vh,34px);
-  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.app{position:relative;z-index:1;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3.2vh,32px);
+  padding-top:86px;padding-bottom:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .title{position:absolute;top:18px;left:max(20px,env(safe-area-inset-left,0px));font-size:13px;font-weight:600;letter-spacing:.24em;color:var(--muted)}
+.modebar{position:absolute;top:12px;right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:4}
+.seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 0 0 1px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.22)}
+.seg button{border:0;border-radius:999px;padding:5px 12px;min-block-size:28px;min-inline-size:44px;background:transparent;
+  color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.08em;line-height:1.1;
+  transition:background .25s,color .25s,box-shadow .25s}
+.seg button[aria-checked="true"]{background:rgba(255,255,255,.18);color:var(--fg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 8px rgba(0,0,0,.2)}
+.seg button[data-mode="metro"][aria-checked="true"]{background:linear-gradient(160deg,rgba(62,211,196,.34),rgba(62,211,196,.16));color:#E8FFFC;
+  box-shadow:inset 0 1px 0 rgba(168,245,236,.55),0 2px 10px rgba(62,211,196,.2)}
+.subseg{transition:opacity .3s cubic-bezier(.2,.8,.2,1),transform .3s cubic-bezier(.2,.8,.2,1)}
+.subseg[data-off="true"]{opacity:0;transform:translateY(-4px);pointer-events:none}
+.subseg button{padding:4px 10px;min-block-size:26px;min-inline-size:40px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.subseg button[aria-checked="true"]{background:linear-gradient(160deg,rgba(255,184,107,.30),rgba(255,122,69,.16));color:#FFF2E4;
+  box-shadow:inset 0 1px 0 rgba(255,214,165,.5)}
+@media (pointer: coarse){
+  .seg button{min-block-size:34px;min-inline-size:48px;padding:6px 13px}
+  .subseg button{min-block-size:32px;min-inline-size:44px;padding:5px 11px}
+}
 
-.dial{position:relative;width:min(92vw,62vh,520px);aspect-ratio:1;max-width:100%;touch-action:none;flex-shrink:0}
+.dial{position:relative;width:min(92vw,56vh,520px);aspect-ratio:1;max-width:100%;touch-action:none;flex-shrink:0}
 .ring{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);cursor:grab;
   background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 55%,rgba(255,255,255,.07));outline:none}
 .dial.dragging,.dial.dragging .ring{cursor:grabbing}
@@ -96,19 +116,27 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .core .main{font-size:clamp(22px,6.4vmin,34px);font-weight:600;letter-spacing:.32em;text-indent:.32em;line-height:1.1}
 .core .main.n{font-size:clamp(44px,15vmin,92px);font-weight:300;letter-spacing:-.02em;text-indent:0;line-height:1;font-variant-numeric:tabular-nums}
 .core .sub{font-size:clamp(12px,3.2vmin,15px);color:var(--muted);font-weight:500;letter-spacing:.08em;font-variant-numeric:tabular-nums}
-.core .main.tick{animation:beat .28s cubic-bezier(.2,.9,.3,1.3)}
-@keyframes beat{from{transform:scale(1.12);opacity:.75}to{transform:scale(1);opacity:1}}
+.core .main.tick{animation:beat .26s cubic-bezier(.2,.9,.3,1.3)}
+.core .main.tick-hi{animation:beatHi .34s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes beat{from{transform:scale(1.11);opacity:.78}to{transform:scale(1);opacity:1}}
+@keyframes beatHi{from{transform:scale(1.18);color:var(--ember-2)}to{transform:scale(1);color:var(--fg)}}
 
-.readout{display:flex;gap:22px;justify-content:center;align-items:baseline;min-height:44px}
-.readout div{display:flex;flex-direction:column;align-items:center;gap:1px}
+.readout{display:flex;gap:clamp(30px,10vw,48px);justify-content:center;align-items:baseline;min-height:44px}
+.readout .ro{border:0;background:transparent;padding:4px 8px;margin:-4px -8px;border-radius:14px;min-block-size:44px;min-inline-size:56px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  transform:scale(var(--press,1));transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.readout button.ro:active:not([aria-disabled="true"]){--press:.93}
+.readout button.ro[aria-disabled="true"]{cursor:default}
 .readout b{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.01em;transition:color .25s}
 .readout span{font-size:11px;color:var(--faint);letter-spacing:.2em;transition:color .25s}
 .readout .ed b{color:var(--ember-2)}
 .readout .ed span{color:var(--muted)}
+.readout .rst b{animation:roReset .42s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes roReset{from{transform:scale(1.18);color:var(--ember-2)}to{transform:scale(1);color:var(--fg)}}
 .hint{font-size:12px;color:var(--faint);letter-spacing:.14em;margin:0;text-align:center;transition:opacity .5s}
 
-.pills{display:flex;gap:12px;min-height:52px}
-.pill{border:0;border-radius:999px;padding:14px 30px;font-size:16px;font-weight:600;letter-spacing:.2em;text-indent:.2em;
+.pills{display:flex;gap:12px;min-height:52px;justify-content:center}
+.pill{border:0;border-radius:999px;padding:14px 30px;font-size:16px;font-weight:600;letter-spacing:.2em;text-indent:.2em;white-space:nowrap;
   background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.25);
   transform:scale(var(--press,1));transition:transform .5s cubic-bezier(.34,1.56,.64,1),color .3s}
@@ -121,14 +149,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 @media (prefers-reduced-motion: reduce){
   .field i{animation:none}
-  .core .main.tick{animation:none}
+  .core .main.tick,.core .main.tick-hi,.readout .rst b{animation:none}
 }
 </style>
 <style>
 html,body{height:100%;min-height:100dvh}
 body{background:#282623}
-.app{padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}
+.app{padding-top:calc(env(safe-area-inset-top,0px) + 86px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
 .title{top:calc(env(safe-area-inset-top,0px) + 14px)}
+.modebar{top:calc(env(safe-area-inset-top,0px) + 8px)}
 /* The very top and bottom of the light field always end in these two colours, whatever the glows are doing.
    Safari tints the area behind its status bar and toolbar from the page edge, so the two now meet without a dark band. */
 .field::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
@@ -147,6 +176,17 @@ body{background:#282623}
 
 <main class="app" id="app">
   <div class="title">运动计数器</div>
+  <div class="modebar" id="modebar">
+    <div class="seg" id="modeSeg" role="radiogroup" aria-label="报数模式">
+      <button type="button" role="radio" data-mode="voice" aria-checked="true">逐个</button>
+      <button type="button" role="radio" data-mode="metro" aria-checked="false">节拍</button>
+    </div>
+    <div class="seg subseg" id="everyBar" role="radiogroup" aria-label="阶段报数间隔" data-off="true" inert>
+      <button type="button" role="radio" data-every="5" aria-checked="false">每5</button>
+      <button type="button" role="radio" data-every="10" aria-checked="true">每10</button>
+      <button type="button" role="radio" data-every="20" aria-checked="false">每20</button>
+    </div>
+  </div>
 
   <div class="dial" id="dial">
     <div class="ring" data-ring="speed" tabindex="0" role="slider" aria-label="速度，秒每个"></div>
@@ -161,9 +201,9 @@ body{background:#282623}
   </div>
 
   <div class="readout fade" id="readout">
-    <div data-ro="sets"><b id="rSets">4</b><span>组</span></div>
-    <div data-ro="reps"><b id="rReps">15</b><span>个</span></div>
-    <div data-ro="speed"><b id="rSpeed">1.5</b><span>秒/个</span></div>
+    <button type="button" class="ro" data-ro="sets" aria-label="组数，计数中双击清零并恢复设定组数"><b id="rSets">4</b><span>组</span></button>
+    <button type="button" class="ro" data-ro="reps" aria-label="每组个数，计数中双击清零并恢复设定个数"><b id="rReps">15</b><span>个</span></button>
+    <div class="ro" data-ro="speed"><b id="rSpeed">1.5</b><span>秒/个</span></div>
   </div>
 
   <div class="pills fade" id="pills" data-off="true">
@@ -184,16 +224,22 @@ body{background:#282623}
 
   /* ---------- settings ---------- */
   const KEY = 'rep-counter-cfg-v3';
-  const DEF = {sets:4, reps:15, speed:15, voice:'anna'};   // speed in tenths of a second
+  const DEF = {sets:4, reps:15, speed:15, voice:'anna', mode:'voice', every:10};   // speed in tenths of a second
   let cfg = (() => { try{ const s = JSON.parse(localStorage.getItem(KEY)||'null'); if (s) return Object.assign({}, DEF, s); }catch(e){} return Object.assign({}, DEF); })();
+  if (cfg.mode !== 'voice' && cfg.mode !== 'metro') cfg.mode = DEF.mode;
+  if (![5, 10, 20].includes(cfg.every)) cfg.every = DEF.every;
+  cfg.sets = clamp(Math.round(cfg.sets)||DEF.sets, 1, 30);
+  cfg.reps = clamp(Math.round(cfg.reps)||DEF.reps, 1, 200);
+  cfg.speed = clamp(Math.round(cfg.speed)||DEF.speed, cfg.mode === 'metro' ? 3 : 5, 50);
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} };
   const secs = () => cfg.speed/10;
+  const shouldSpeak = rep => cfg.mode !== 'metro' || rep === 1 || rep % cfg.every === 0 || rep === cfg.reps;
 
   /* ring geometry, as fractions of the dial radius; ang = degrees between neighbouring values */
   const RINGS = {
     sets:  {r0:.370, r1:.540, min:1, max:30,  ang:24, font:.070, label:v => String(v),            every:1},
     reps:  {r0:.560, r1:.755, min:1, max:200, ang:14, font:.062, label:v => String(v),            every:1},
-    speed: {r0:.775, r1:.985, min:5, max:50,  ang:9,  font:.056, label:v => (v/10).toFixed(1),    every:5},
+    speed: {r0:.775, r1:.985, min:3, max:50,  ang:9,  font:.056, label:v => (v/10).toFixed(1),    every:5},
   };
   const ORDER = ['sets','reps','speed'];
   const P = {};   // physics per ring
@@ -251,6 +297,7 @@ body{background:#282623}
   function freshCtx(){
     const old = actx; actx = null; primed = false;
     curSrc = null; curGain = null; curStart = 0; curEnd = 0;
+    curTick = null; curTickGain = null; curTickAt = 0;
     try{ if (old && old.close) old.close(); }catch(e){}
     ensureCtx();
   }
@@ -300,7 +347,7 @@ body{background:#282623}
       if (!queue) synth.cancel();
       const u = new SpeechSynthesisUtterance(String(text));
       u.lang = 'zh-CN'; if (zhVoice) u.voice = zhVoice;
-      u.rate = secs() < .9 ? 1.7 : secs() < 1.3 ? 1.35 : 1.1;
+      u.rate = secs() < .6 ? 2.0 : secs() < .9 ? 1.7 : secs() < 1.3 ? 1.35 : 1.1;
       synth.speak(u);
     }catch(e){}
   }
@@ -309,6 +356,37 @@ body{background:#282623}
   cfg.voice = 'anna';
   const packs = {};
   let curSrc = null, curGain = null, curStart = 0, curEnd = 0;
+  let curTick = null, curTickGain = null, curTickAt = 0;
+  function stopTick(){
+    if (!curTick || !actx) return;
+    try{ curTickGain.gain.setValueAtTime(0.0001, actx.currentTime); curTick.stop(); }catch(e){}
+    curTick = null; curTickGain = null; curTickAt = 0;
+  }
+  function cancelPendingTick(){
+    if (!curTick || !actx) return true;
+    if (actx.currentTime >= curTickAt - 0.015) return false;
+    stopTick();
+    return true;
+  }
+  // Woody studio metronome pulse scheduled sample-accurately on the audio clock.
+  function playTick(beatAt, accent){
+    if (!actx) return false;
+    try{
+      const t = Math.max(actx.currentTime, beatAt == null ? actx.currentTime : beatAt);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(accent ? 1680 : 1320, t);
+      o.frequency.exponentialRampToValueAtTime(accent ? 920 : 700, t + 0.015);
+      const vol = accent ? 0.09 : 0.24;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (accent ? 0.028 : 0.034));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + 0.045);
+      curTick = o; curTickGain = g; curTickAt = t;
+      return true;
+    }catch(e){ return false; }
+  }
   // clips are decoded by a separate offline decoder, so they survive the audio channel being replaced
   let decoder = null;
   function decode(ab){
@@ -320,8 +398,9 @@ body{background:#282623}
       }catch(e){ no(e); }
     });
   }
-  // Seconds from where a clip starts playing to where its first vowel arrives. That is where a listener hears the beat:
-  // 五/八 start on the vowel (~50 ms), while 三/四/七/十 open with a hiss first (~160–300 ms).
+  // Seconds from where a clip starts playing to its perceptual beat (P-center): normally the vowel onset so soft
+  // hisses (s in 三/四) lead into the beat; when an unvoiced burst/fricative (q in 七, sh in 十/七十) is already loud
+  // (>35% peak) well before the vowel, blend toward that loud onset so it does not sound rushed.
   function vowelAt(d, sr, from){
     const hop = Math.max(1, Math.round(sr*0.005)), E = [], Z = []; let peak = 0;
     for (let j = from; j + hop < d.length; j += hop){
@@ -329,8 +408,12 @@ body{background:#282623}
       for (let k = j; k < j + hop; k++){ e += d[k]*d[k]; if (k > j && (d[k] >= 0) !== (d[k-1] >= 0)) z++; }
       e = Math.sqrt(e/hop); E.push(e); Z.push(z/hop); if (e > peak) peak = e;
     }
-    for (let i = 0; i < E.length; i++) if (E[i] > peak*0.15 && Z[i] < 0.12) return i*0.005;   // loud and not hissy
-    return 0.05;
+    let v = 0.05, loud = -1;
+    for (let i = 0; i < E.length; i++){
+      if (loud < 0 && E[i] > peak*0.35) loud = i*0.005;
+      if (E[i] > peak*0.15 && Z[i] < 0.12){ v = i*0.005; break; }   // loud and not hissy
+    }
+    return (loud >= 0 && loud < v) ? loud + (v - loud)*0.30 : v;
   }
   function loadPack(k){
     if (k === 'system') return Promise.resolve();
@@ -397,7 +480,7 @@ body{background:#282623}
   }
   function voiceUI(){}
 
-  const hush = () => { stopClip(); try{ synth && synth.cancel(); }catch(e){} };
+  const hush = () => { stopClip(); stopTick(); try{ synth && synth.cancel(); }catch(e){} };
 
   /* ---------- dragging the rings ---------- */
   let dragKey = null, pid = null;
@@ -416,6 +499,8 @@ body{background:#282623}
       if (S.phase === 'between') return Math.min(g.max, S.set + 1);
     } else if (k === 'reps'){
       if (S.phase === 'work') return Math.min(g.max, S.rep + 1);
+    } else if (k === 'speed'){
+      return cfg.mode === 'metro' ? 3 : 5;
     }
     return g.min;
   }
@@ -494,7 +579,7 @@ body{background:#282623}
 
   /* ---------- counting engine: prep → work → between → … → done ---------- */
   const PREP = 3;
-  const S = {phase:'idle', set:1, rep:0, paused:false, beatAt:0, beatDur:1000, nextAt:0, prepLeft:0, pausedAt:0, total:0, cuedFor:null};
+  const S = {phase:'idle', set:1, rep:0, paused:false, beatAt:0, beatDur:1000, nextAt:0, prepLeft:0, pausedAt:0, total:0, cuedFor:null, cuedVoice:false, initSets:DEF.sets, initReps:DEF.reps};
   const LEAD = 400;   // ms before a beat at which its voice clip is scheduled on the audio clock
   let engine = null;
   const now = () => performance.now();
@@ -506,7 +591,7 @@ body{background:#282623}
   function start(){
     unlockAudio();
     cancelEdits(true);
-    Object.assign(S, {set:1, total:0, paused:false});
+    Object.assign(S, {set:1, total:0, paused:false, initSets:cfg.sets, initReps:cfg.reps});
     document.body.classList.add('running'); dial.classList.add('running');
     disarmStop();
     beginPrep();
@@ -527,7 +612,7 @@ body{background:#282623}
     if (S.phase === 'idle') start();
   }
   function beginPrep(){
-    S.phase = 'prep'; S.rep = 0; S.prepLeft = PREP; S.cuedFor = null;
+    S.phase = 'prep'; S.rep = 0; S.prepLeft = PREP; S.cuedFor = null; S.cuedVoice = false;
     // the first "3" plays right away; its vowel arrives a little later, so the next beats are counted from that vowel
     const c = packReady() && cfg.voice !== 'system' ? packs[cfg.voice].buf['n' + PREP] : null;
     S.beatAt = now();
@@ -536,7 +621,7 @@ body{background:#282623}
     cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); ui();
   }
   function beginWork(precued){
-    S.phase = 'work';
+    S.phase = 'work'; S.cuedFor = null; S.cuedVoice = false;
     if (!precued) cue('go', '开始', false, 1320);
     S.beatAt = now();
     S.beatDur = Math.max(secs()*1000, 900);
@@ -545,12 +630,68 @@ body{background:#282623}
   }
   function setDone(){
     if (S.set >= cfg.sets){ finish(); return; }
-    S.phase = 'between'; cue('s' + S.set, '第' + S.set + '组完成', true, 1046); ui();
+    S.phase = 'between'; S.cuedFor = null; S.cuedVoice = false;
+    cue('s' + S.set, '第' + S.set + '组完成', true, 1046); ui();
   }
   function finish(){
-    S.phase = 'done'; clearInterval(engine); engine = null; releaseWake();
-    cancelEdits(false);
+    disarmStop();
+    S.phase = 'done'; clearInterval(engine); engine = null; S.cuedFor = null; S.cuedVoice = false;
+    releaseWake(); cancelEdits(false);
     cue('done', '完成，一共' + S.total + '个', true, 1318); ui();
+  }
+  function resetBeatTiming(){
+    const dur = Math.max(secs()*1000, 450);
+    if (S.paused){
+      S.beatAt = S.pausedAt - dur;
+      S.nextAt = S.pausedAt + Math.max(secs()*1000, 800);
+      S.beatDur = Math.max(1, S.nextAt - S.beatAt);
+    } else {
+      S.beatAt = now();
+      S.beatDur = dur;
+      S.nextAt = S.beatAt + dur;
+    }
+  }
+  function clearMetric(k){
+    if (!running() || S.phase === 'done') return;
+    unlockAudio();
+    const p = P[k];
+    if (dragKey === k){ p.drag = false; dragKey = null; pid = null; dial.classList.remove('dragging'); }
+    clearTimeout(p.holdTimer); p.holdTimer = null; p.holdUntil = 0;
+    if (k === 'reps'){
+      cfg.reps = S.initReps;
+      if (S.phase === 'work'){
+        S.total = Math.max(0, S.total - S.rep);
+        S.rep = 0; S.cuedFor = null; S.cuedVoice = false;
+        hush(); resetBeatTiming();
+      }
+      p.pos = p.target = cfg.reps; p.vel = 0;
+    } else if (k === 'sets'){
+      cfg.sets = S.initSets;
+      S.total = 0; S.rep = 0; S.cuedFor = null; S.cuedVoice = false;
+      hush();
+      if (S.phase === 'between'){
+        S.set = 0;
+      } else {
+        S.set = 1;
+        if (S.phase === 'work') resetBeatTiming();
+        else if (S.phase === 'prep'){
+          if (S.paused){ S.prepLeft = PREP; S.beatAt = S.pausedAt - 1000; S.beatDur = 1000; S.nextAt = S.pausedAt + 1000; }
+          else beginPrep();
+        }
+      }
+      p.pos = p.target = cfg.sets; p.vel = 0;
+    }
+    save(); detent(); beat(true);
+    const el = RO[k];
+    el.classList.remove('rst'); void el.offsetWidth; el.classList.add('rst');
+    ui();
+  }
+  function cancelScheduledBeat(){
+    if (S.cuedFor !== S.nextAt) return true;
+    if (S.cuedVoice && !cancelPendingClip()) return false;
+    if (!cancelPendingTick()) return false;
+    S.cuedFor = null; S.cuedVoice = false;
+    return true;
   }
   function onSpeedChange(){
     if (S.phase !== 'work') return;
@@ -561,11 +702,8 @@ body{background:#282623}
       return;
     }
     const t = now();
-    if (S.cuedFor === S.nextAt){
-      // Already started speaking this number: finish it cleanly; the next beat will use the new speed.
-      if (!cancelPendingClip()) return;
-      S.cuedFor = null;
-    }
+    // If this beat has already started playing, let it finish cleanly; the next beat will use the new speed.
+    if (!cancelScheduledBeat()) return;
     const want = S.beatAt + newDur;
     const soonest = Math.min(S.nextAt, t + 220);
     S.nextAt = Math.max(want, soonest);
@@ -578,19 +716,49 @@ body{background:#282623}
   function step(){
     if (S.paused || !timed()) return;
     const t = now();
-    // schedule the next number slightly ahead, so its vowel (not its first hiss) lands exactly on the beat
-    if (S.cuedFor !== S.nextAt && t >= S.nextAt - LEAD && packReady() && cfg.voice !== 'system'){
-      const [key, text, freq] = upcoming();
-      if (playClip(key, false, actx.currentTime + (S.nextAt - t)/1000)) S.cuedFor = S.nextAt;
+    const lead = S.phase === 'work' ? Math.min(LEAD, Math.max(140, S.beatDur * 0.85)) : LEAD;
+    // schedule the next beat slightly ahead on the audio clock: voice vowel or crisp metronome click lands on beat
+    if (S.cuedFor !== S.nextAt && t >= S.nextAt - lead && actx){
+      const beatAt = actx.currentTime + Math.max(0, S.nextAt - t)/1000;
+      if (S.phase === 'prep'){
+        if (packReady() && cfg.voice !== 'system'){
+          const [key] = upcoming();
+          if (playClip(key, false, beatAt)){ S.cuedFor = S.nextAt; S.cuedVoice = true; }
+        }
+      } else {
+        const nextRep = S.rep + 1, speak = shouldSpeak(nextRep);
+        if (cfg.mode === 'metro'){
+          let vOk = false;
+          if (speak && packReady() && cfg.voice !== 'system') vOk = playClip('n' + nextRep, false, beatAt);
+          const tOk = playTick(beatAt, speak);
+          if (vOk || tOk){ S.cuedFor = S.nextAt; S.cuedVoice = vOk; }
+        } else if (packReady() && cfg.voice !== 'system'){
+          if (playClip('n' + nextRep, false, beatAt)){ S.cuedFor = S.nextAt; S.cuedVoice = true; }
+        }
+      }
     }
     if (t < S.nextAt) return;
-    const pre = S.cuedFor === S.nextAt;
+    const pre = S.cuedFor === S.nextAt, preVoice = pre && S.cuedVoice;
     if (S.phase === 'prep'){
       S.prepLeft--;
-      if (S.prepLeft > 0){ if (!pre) cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); S.beatAt = S.nextAt; S.beatDur = 1000; S.nextAt += 1000; ui(); }
-      else beginWork(pre);
+      if (S.prepLeft > 0){ if (!preVoice) cue('n' + S.prepLeft, S.prepLeft, false, 620); beat(); S.beatAt = S.nextAt; S.beatDur = 1000; S.nextAt += 1000; ui(); }
+      else beginWork(preVoice);
     } else {
-      S.rep++; S.total++; if (!pre) cue('n' + S.rep, S.rep); beat();
+      S.rep++; S.total++;
+      const speak = shouldSpeak(S.rep);
+      if (cfg.mode === 'metro'){
+        if (speak){
+          if (!preVoice) cue('n' + S.rep, S.rep);
+          if (!pre) playTick(null, true);
+          beat(true);
+        } else {
+          if (!pre) playTick(null, false);
+          beat(false);
+        }
+      } else {
+        if (!preVoice) cue('n' + S.rep, S.rep);
+        beat(false);
+      }
       if (S.rep >= cfg.reps) setDone();
       else {
         const dur = secs()*1000;
@@ -602,7 +770,7 @@ body{background:#282623}
       }
     }
   }
-  function pause(){ if (!timed() || S.paused) return; S.paused = true; S.pausedAt = now(); S.cuedFor = null; hush(); ui(); }
+  function pause(){ if (!timed() || S.paused) return; S.paused = true; S.pausedAt = now(); S.cuedFor = null; S.cuedVoice = false; hush(); ui(); }
   function resume(){
     if (!S.paused) return; unlockAudio();
     const t = now();
@@ -615,6 +783,7 @@ body{background:#282623}
   }
   function quit(){
     clearInterval(engine); engine = null; S.phase = 'idle'; S.paused = false;
+    disarmStop();
     hush(); releaseWake(); cancelEdits(false);
     document.body.classList.remove('running'); dial.classList.remove('running');
     ui();
@@ -630,8 +799,48 @@ body{background:#282623}
   function releaseWake(){ try{ wl && wl.release(); }catch(e){} wl = null; $('wakeNote').hidden = true; syncHint(); }
   function syncHint(){
     const h = $('hint');
-    h.textContent = running() ? '计数中也可转动圆环调整组数 · 个数 · 速度' : '转动圆环调整 · 由内到外：组数 · 个数 · 速度';
+    if (cfg.mode === 'metro'){
+      h.textContent = running()
+        ? '每 ' + cfg.every + ' 个报数 · 转环微调 · 双击组/个清零'
+        : '节拍打拍 · 第 1、每 ' + cfg.every + ' 个及末尾报数';
+    } else {
+      h.textContent = running()
+        ? '转动圆环可微调 · 双击组数或个数可清零'
+        : '转动圆环调整 · 由内到外：组数 · 个数 · 速度';
+    }
     h.dataset.off = S.phase === 'done' || !$('wakeNote').hidden;
+  }
+  function syncModeUI(){
+    const metro = cfg.mode === 'metro';
+    $('modeSeg').querySelectorAll('button').forEach(b => {
+      const on = b.dataset.mode === cfg.mode;
+      b.setAttribute('aria-checked', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    const eb = $('everyBar');
+    eb.dataset.off = !metro;
+    eb.inert = !metro;
+    eb.querySelectorAll('button').forEach(b => {
+      const on = Number(b.dataset.every) === cfg.every;
+      b.setAttribute('aria-checked', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    syncHint();
+  }
+  function applyModeChange(){
+    const minSpd = ringMin('speed');
+    let speedClamped = false;
+    if (cfg.speed < minSpd){
+      cfg.speed = minSpd;
+      P.speed.target = minSpd;
+      speedClamped = true;
+    }
+    save(); detent(); syncModeUI();
+    if (S.phase === 'work' && !S.paused){
+      if (speedClamped) onSpeedChange();
+      else cancelScheduledBeat();
+    } else if (speedClamped && S.phase === 'work') onSpeedChange();
+    ui();
   }
 
   /* ---------- text UI ---------- */
@@ -646,7 +855,12 @@ body{background:#282623}
       if (k === 'reps') RC.sets.dirty = true;
     }
   }
-  function beat(){ const el = $('coreMain'); el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+  function beat(hi){
+    const el = $('coreMain');
+    el.classList.remove('tick', 'tick-hi');
+    void el.offsetWidth;
+    el.classList.add(hi ? 'tick-hi' : 'tick');
+  }
   function ui(){
     const main = $('coreMain'), sub = $('coreSub');
     let m, s, isNum = false;
@@ -671,6 +885,7 @@ body{background:#282623}
     $('pauseBtn').textContent = S.paused ? '继续' : '暂停';
     $('pauseBtn').hidden = S.phase === 'between';
     dial.classList.toggle('locked', !adjustable());
+    const canClear = running() && S.phase !== 'done';
     document.querySelectorAll('.ring').forEach(el => {
       const k = el.dataset.ring;
       el.setAttribute('aria-valuemin', ringMin(k));
@@ -678,12 +893,39 @@ body{background:#282623}
       el.setAttribute('aria-valuenow', cfg[k]);
       el.setAttribute('aria-valuetext', k === 'speed' ? secs().toFixed(1) + ' 秒每个' : cfg[k] + (k === 'sets' ? ' 组' : ' 个'));
       el.tabIndex = adjustable() ? 0 : -1;
+      if (k !== 'speed'){
+        RO[k].tabIndex = canClear ? 0 : -1;
+        RO[k].setAttribute('aria-disabled', String(!canClear));
+      }
     });
     ORDER.forEach(k => { RC[k].dirty = true; });                // state changed: redraw each ring once
     wake();
   }
 
   /* ---------- controls ---------- */
+  function bindRadioGroup(group, pick){
+    const btns = Array.from(group.querySelectorAll('button'));
+    btns.forEach((b, idx) => {
+      b.addEventListener('click', () => { unlockAudio(); pick(b); });
+      b.addEventListener('keydown', e => {
+        const dir = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key];
+        if (!dir) return;
+        e.preventDefault(); unlockAudio();
+        const next = btns[(idx + dir + btns.length) % btns.length];
+        pick(next); next.focus();
+      });
+    });
+  }
+  bindRadioGroup($('modeSeg'), b => {
+    const m = b.dataset.mode;
+    if (m === cfg.mode) return;
+    cfg.mode = m; applyModeChange();
+  });
+  bindRadioGroup($('everyBar'), b => {
+    const n = Number(b.dataset.every);
+    if (n === cfg.every) return;
+    cfg.every = n; applyModeChange();
+  });
   $('core').addEventListener('click', () => {
     if (S.phase === 'idle') startWhenReady();
     else if (S.phase === 'between'){ unlockAudio(); S.set++; beginPrep(); }
@@ -698,6 +940,19 @@ body{background:#282623}
     $('stopBtn').textContent = '再点一次'; $('stopBtn').classList.add('armed');
     armed = setTimeout(disarmStop, 3000);
   });
+
+  let roTapKey = null, roTapAt = 0;
+  ['sets', 'reps'].forEach(k => RO[k].addEventListener('click', () => {
+    if (!running() || S.phase === 'done') return;
+    unlockAudio();
+    const t = performance.now();
+    if (roTapKey === k && t - roTapAt < 380){
+      roTapKey = null; roTapAt = 0;
+      clearMetric(k);
+    } else {
+      roTapKey = k; roTapAt = t;
+    }
+  }));
   document.addEventListener('keydown', e => {
     if (e.code === 'Space' && running()){ e.preventDefault(); $('core').click(); }
   });
@@ -745,6 +1000,7 @@ body{background:#282623}
       if (v !== cfg[k] && adjustable()){
         cfg[k] = v; save(); detent(); readout(k);
         if (k === 'speed' && S.phase === 'work') onSpeedChange();
+        else if (k === 'reps' && cfg.mode === 'metro' && S.phase === 'work' && !S.paused && S.cuedFor === S.nextAt && !S.cuedVoice && shouldSpeak(S.rep + 1)) cancelScheduledBeat();
         p.uiPending = true;
       }
       // the rest of the page text is refreshed once the ring has settled, not on every number it passes
@@ -882,7 +1138,7 @@ body{background:#282623}
           if (f > .001){ ctx.strokeStyle = C.grad; ctx.beginPath(); ctx.arc(R,R,rm,a0,a0 + (a1 - a0)*f); ctx.stroke(); }
         }
       } else if (k === 'reps'){
-        const pr = S.phase === 'work' ? (S.rep + (S.rep < cfg.reps ? frac : 0))/cfg.reps : (S.phase === 'between' || S.phase === 'done') ? 1 : 0;
+        const pr = S.phase === 'work' ? (S.rep + (S.rep < cfg.reps ? frac : 0))/cfg.reps : (S.phase === 'done' || (S.phase === 'between' && S.set > 0)) ? 1 : 0;
         ctx.lineWidth = lw; ctx.strokeStyle = 'rgba(255,255,255,.09)';
         ctx.beginPath(); ctx.arc(R,R,rm,0,TAU); ctx.stroke();
         if (cfg.reps <= 60){
@@ -905,12 +1161,15 @@ body{background:#282623}
         else if (S.phase === 'prep') f = clamp(1 - (S.nextAt - tt)/1000, 0, 1);
         if (f !== null){
           const head = (-90 + 360*f)*D2R;
+          const aqua = cfg.mode === 'metro' && S.phase === 'work' && !shouldSpeak(S.rep + 1);
+          const tailRgb = aqua ? '62,211,196' : '255,184,107';
           for (let i = 0; i < 24; i++){                          // comet tail
             const a = head - i*1.6*D2R, al = (1 - i/24)*.5;
-            ctx.fillStyle = 'rgba(255,184,107,' + al.toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(' + tailRgb + ',' + al.toFixed(3) + ')';
             ctx.beginPath(); ctx.arc(R + rm*Math.cos(a), R + rm*Math.sin(a), th*.09*(1 - i/40), 0, TAU); ctx.fill();
           }
-          ctx.fillStyle = '#FFF3E6'; ctx.shadowColor = 'rgba(255,184,107,.9)'; ctx.shadowBlur = 16;
+          ctx.fillStyle = aqua ? '#E8FFFC' : '#FFF3E6';
+          ctx.shadowColor = aqua ? 'rgba(62,211,196,.85)' : 'rgba(255,184,107,.9)'; ctx.shadowBlur = 16;
           ctx.beginPath(); ctx.arc(R + rm*Math.cos(head), R + rm*Math.sin(head), th*.11, 0, TAU); ctx.fill();
           ctx.shadowBlur = 0;
         }
@@ -924,6 +1183,7 @@ body{background:#282623}
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(dirtyAll);
   voiceUI();
   loadPack(cfg.voice);
+  syncModeUI();
   ui();
 })();
 </script>
